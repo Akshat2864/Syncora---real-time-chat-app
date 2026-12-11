@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -38,17 +37,15 @@ export const register = async (req: Request, res: Response) => {
     if (username.trim().length < 3 || password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Username must be at least 3 characters and password at least 8 characters",
+        message:
+          "Username must be at least 3 characters and password at least 8 characters",
       });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
     const existingUser = await User.findOne({
-      $or: [
-        { email: normalizedEmail },
-        { username: username.trim() },
-      ],
+      $or: [{ email: normalizedEmail }, { username: username.trim() }],
     });
 
     if (existingUser) {
@@ -114,10 +111,7 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
     if (!isPasswordCorrect) {
       return res.status(401).json({
@@ -169,9 +163,7 @@ export const getMe = async (req: Request, res: Response) => {
   try {
     const userId = (req as Request & { userId?: string }).userId;
 
-    const user = await User.findById(userId).select(
-      "-password"
-    );
+    const user = await User.findById(userId).select("-password");
 
     if (!user) {
       return res.status(404).json({
@@ -182,7 +174,13 @@ export const getMe = async (req: Request, res: Response) => {
 
     return res.status(200).json({
       success: true,
-      user,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        avatar: user.avatar,
+        bio: user.bio,
+      },
     });
   } catch (error) {
     console.error("Get user error:", error);
