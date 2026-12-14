@@ -67,3 +67,13 @@ export const sendMessage = async (
 
   return response.data.message;
 };
+
+export const markMessagesAsRead = async (
+  conversationId: string,
+  messageIds: string[]
+): Promise<void> => {
+  await api.patch(
+    `/messages/${conversationId}/read`,
+    { messageIds }
+  );
+};

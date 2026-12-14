@@ -1,21 +1,116 @@
-import { useState, type FormEvent } from "react";
+
+import {
+  useState,
+  useRef,
+  useEffect,
+  type FormEvent,
+} from "react";
+
 import { Send, Loader2 } from "lucide-react";
 import { useChat } from "../../context/ChatContext";
+import { useSocket } from "../../context/SocketContext";
 
 const MessageInput = () => {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
   const {
+    activeConversation,
     sendChatMessage,
     messagesLoading,
   } = useChat();
 
+  const { socket } = useSocket();
+
+  const typingTimeoutRef = useRef<
+    ReturnType<typeof setTimeout> | null
+  >(null);
+
+  const isTypingRef = useRef(false);
+  const lastTypingEmitRef = useRef(0);
+
+  const conversationId = activeConversation?._id;
+
+  // STOP TYPING
+  const stopTyping = () => {
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+
+    if (isTypingRef.current && conversationId) {
+      if (socket.connected) {
+        socket.emit("stopTyping", conversationId);
+      }
+
+      isTypingRef.current = false;
+    }
+
+    lastTypingEmitRef.current = 0;
+  };
+
+  // HANDLE INPUT
+  const handleChange = (value: string) => {
+    setText(value);
+
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+
+    if (!conversationId || !socket.connected) return;
+
+    const now = Date.now();
+
+    // Emit at most once every second while typing
+    if (
+      !isTypingRef.current ||
+      now - lastTypingEmitRef.current >= 1000
+    ) {
+      socket.emit("typing", conversationId);
+
+      isTypingRef.current = true;
+      lastTypingEmitRef.current = now;
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    typingTimeoutRef.current = setTimeout(() => {
+      stopTyping();
+    }, 2000);
+  };
+
+  // CLEANUP WHEN SWITCHING CHATS
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+
+      if (
+        isTypingRef.current &&
+        conversationId &&
+        socket.connected
+      ) {
+        socket.emit("stopTyping", conversationId);
+      }
+
+      isTypingRef.current = false;
+      lastTypingEmitRef.current = 0;
+    };
+  }, [conversationId, socket]);
+
+  // SEND MESSAGE
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (!text.trim() || sending || messagesLoading) return;
+    if (!text.trim() || sending || messagesLoading) {
+      return;
+    }
 
+    stopTyping();
     setSending(true);
 
     try {
@@ -36,7 +131,8 @@ const MessageInput = () => {
       <input
         type="text"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={stopTyping}
         placeholder="Type a message..."
         maxLength={5000}
         disabled={sending || messagesLoading}
@@ -46,7 +142,9 @@ const MessageInput = () => {
       <button
         type="submit"
         aria-label="Send message"
-        disabled={!text.trim() || sending || messagesLoading}
+        disabled={
+          !text.trim() || sending || messagesLoading
+        }
         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {sending ? (

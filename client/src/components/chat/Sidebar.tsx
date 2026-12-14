@@ -4,8 +4,10 @@ import { useAuth } from "../../context/AuthContext";
 import Avatar from "./Avatar";
 import UserSearch from "./UserSearch";
 import ConversationList from "./ConversationList";
+import { useSocket } from "../../context/SocketContext";
 
 const Sidebar = () => {
+  const {isConnected }= useSocket();
   const { user, logout } = useAuth();
 
   const handleLogout = async () => {
@@ -29,6 +31,20 @@ const Sidebar = () => {
           Sync<span className="text-teal-400">ora</span>
         </h1>
       </div>
+
+      <div className="flex items-center gap-2 px-5 pb-2">
+  <span
+    className={`h-2 w-2 rounded-full ${
+      isConnected
+        ? "bg-green-500"
+        : "animate-pulse bg-yellow-500"
+    }`}
+  />
+
+  <span className="text-xs text-slate-400">
+    {isConnected ? "Connected" : "Connecting..."}
+  </span>
+</div>
 
       {/* SEARCH */}
       <UserSearch />

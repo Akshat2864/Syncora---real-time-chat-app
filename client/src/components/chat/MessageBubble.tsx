@@ -1,6 +1,8 @@
 import { useAuth } from "../../context/AuthContext";
 import type { Message } from "../../types/chat.types";
 import Avatar from "./Avatar";
+import { Check, CheckCheck } from "lucide-react";
+import { useChat } from "../../context/ChatContext";
 
 interface Props {
   message: Message;
@@ -12,6 +14,7 @@ const MessageBubble = ({
   isGroup = false,
 }: Props) => {
   const { user } = useAuth();
+  const { activeConversation } = useChat();
 
   const isOwnMessage = message.sender._id === user?.id;
 
@@ -22,6 +25,16 @@ const MessageBubble = ({
     minute: "2-digit",
   });
 
+  const otherMembers =
+  activeConversation?.members.filter(
+    (member) => member._id !== message.sender._id
+  ) ?? [];
+
+const isRead =
+  otherMembers.length > 0 &&
+  otherMembers.every((member) =>
+    message.readBy.includes(member._id)
+  );
   return (
     <div
       className={`flex items-end gap-2 ${
@@ -63,15 +76,39 @@ const MessageBubble = ({
           </p>
         )}
 
-        <p
-          className={`mt-1 text-right text-[10px] ${
-            isOwnMessage
-              ? "text-teal-200"
-              : "text-slate-400"
-          }`}
-        >
-          {time}
-        </p>
+       <div className="mt-1 flex items-center justify-end gap-1">
+  <span
+    className={`text-[10px] ${
+      isOwnMessage
+        ? "text-teal-100/70"
+        : "text-slate-400"
+    }`}
+  >
+    {new Date(message.createdAt).toLocaleTimeString(
+      [],
+      {
+        hour: "2-digit",
+        minute: "2-digit",
+      }
+    )}
+  </span>
+
+  {isOwnMessage && (
+    isRead ? (
+      <CheckCheck
+        size={16}
+        className="text-sky-400"
+        aria-label="Read"
+      />
+    ) : (
+      <Check
+        size={16}
+        className="text-teal-100/70"
+        aria-label="Sent"
+      />
+    )
+  )}
+</div>
       </div>
     </div>
   );

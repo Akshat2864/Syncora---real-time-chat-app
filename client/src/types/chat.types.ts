@@ -39,10 +39,17 @@ export interface Conversation {
   lastMessage: LastMessage | null;
   createdAt: string;
   updatedAt: string;
+  unreadCount?:number;
 }
 
 export interface Pagination {
   page: number;
   limit: number;
   hasMore: boolean;
+}
+
+export interface MessagesReadEvent {
+  conversationId: string;
+  userId: string;
+  messageIds: string[];
 }

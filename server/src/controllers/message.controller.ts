@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import mongoose from "mongoose";
 import Message from "../models/message.model.js";
 import Conversation from "../models/conversation.model.js";
+import { getIO } from "../config/socket.js";
 
 export const sendMessage = async (req: Request, res: Response) => {
   try {
@@ -50,6 +51,16 @@ export const sendMessage = async (req: Request, res: Response) => {
     });
 
     await message.populate("sender", "username avatar");
+
+    // REAL-TIME MESSAGE DELIVERY
+const io = getIO();
+
+conversation.members.forEach((memberId) => {
+  io.to(`user:${memberId.toString()}`).emit(
+    "newMessage",
+    message
+  );
+});
 
     return res.status(201).json({
       success: true,
@@ -139,3 +150,112 @@ export const getMessages = async (req: Request, res: Response) => {
     });
   }
 };
+
+
+export const markAsRead = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const userId = (
+      req as Request & { userId: string }
+    ).userId;
+
+    const { conversationId } = req.params;
+    const { messageIds } = req.body;
+
+    if (
+      typeof conversationId !== "string" ||
+      !mongoose.isValidObjectId(conversationId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid conversation ID",
+      });
+    }
+
+    if (
+      !Array.isArray(messageIds) ||
+      messageIds.length === 0 ||
+      messageIds.length > 100 ||
+      !messageIds.every(
+        (id) =>
+          typeof id === "string" &&
+          mongoose.isValidObjectId(id)
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message IDs",
+      });
+    }
+
+    // VERIFY MEMBERSHIP
+    const conversation = await Conversation.findOne({
+      _id: conversationId,
+      members: userId,
+    });
+
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        message: "Conversation not found",
+      });
+    }
+
+    // FIND UNREAD MESSAGES
+    const unreadMessages = await Message.find({
+      _id: { $in: messageIds },
+      conversation: conversationId,
+      sender: { $ne: userId },
+      readBy: { $ne: userId },
+    }).select("_id");
+
+    const readMessageIds = unreadMessages.map(
+      (message) => message._id
+    );
+
+    if (readMessageIds.length > 0) {
+      await Message.updateMany(
+        {
+          _id: { $in: readMessageIds },
+          conversation: conversationId,
+        },
+        {
+          $addToSet: {
+            readBy: userId,
+          },
+        }
+      );
+
+      // NOTIFY CONVERSATION MEMBERS
+      const io = getIO();
+
+      conversation.members.forEach((memberId) => {
+        io.to(`user:${memberId.toString()}`).emit(
+          "messagesRead",
+          {
+            conversationId,
+            userId,
+            messageIds: readMessageIds.map(
+              (id) => id.toString()
+            ),
+          }
+        );
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Messages marked as read",
+    });
+  } catch (error) {
+    console.error("Mark as read error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to mark messages as read",
+    });
+  }
+};
+

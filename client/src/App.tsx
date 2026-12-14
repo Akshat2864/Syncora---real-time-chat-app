@@ -6,12 +6,11 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 
 import ProtectedRoute from "./components/ProtectedRoute";
-import { AuthProvider } from "./context/AuthContext";
 
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
+
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
 
@@ -24,7 +23,7 @@ function App() {
 
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
-      </AuthProvider>
+  
     </BrowserRouter>
   );
 }

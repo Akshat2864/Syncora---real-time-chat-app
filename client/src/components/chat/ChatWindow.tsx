@@ -7,22 +7,22 @@ import ChatHeader from "./ChatHeader";
 import MessageBubble from "./MessageBubble";
 import MessageInput from "./MessageInput";
 import EmptyChat from "./EmptyChat";
+import TypingIndicator from "./TypingIndicator";
 
 const ChatWindow = () => {
-  const {
-    activeConversation,
-    messages,
-    messagesLoading,
-    error,
-  } = useChat();
+  const { activeConversation, messages, messagesLoading, error, typingUsers } = useChat();
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const isTyping = activeConversation
+  ? (typingUsers[activeConversation._id] || []).length > 0
+  : false;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
-  }, [messages, messagesLoading]);
+  }, [messages, messagesLoading, isTyping]);
 
   if (!activeConversation) {
     return <EmptyChat />;
@@ -30,36 +30,24 @@ const ChatWindow = () => {
 
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col bg-slate-950">
-
       {/* CHAT HEADER */}
       <ChatHeader />
 
       {/* MESSAGE HISTORY */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
-
         {messagesLoading ? (
           <div className="flex h-full items-center justify-center">
-            <Loader2
-              size={30}
-              className="animate-spin text-teal-400"
-            />
+            <Loader2 size={30} className="animate-spin text-teal-400" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && !isTyping ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+            <MessageCircle size={42} className="text-slate-700" />
 
-            <MessageCircle
-              size={42}
-              className="text-slate-700"
-            />
-
-            <h3 className="font-medium text-slate-300">
-              No messages yet
-            </h3>
+            <h3 className="font-medium text-slate-300">No messages yet</h3>
 
             <p className="text-sm text-slate-500">
               Say hello and start the conversation!
             </p>
-
           </div>
         ) : (
           <div className="space-y-4">
@@ -71,10 +59,10 @@ const ChatWindow = () => {
               />
             ))}
 
+            {isTyping && <TypingIndicator />}
             <div ref={messagesEndRef} />
           </div>
         )}
-
       </div>
 
       {/* ERROR MESSAGE */}
@@ -86,7 +74,6 @@ const ChatWindow = () => {
 
       {/* MESSAGE INPUT */}
       <MessageInput key={activeConversation._id} />
-
     </section>
   );
 };

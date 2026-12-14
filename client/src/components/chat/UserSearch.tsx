@@ -6,8 +6,10 @@ import { searchUsers } from "../../services/chat.service";
 import { useChat } from "../../context/ChatContext";
 import type { ChatUser } from "../../types/chat.types";
 import Avatar from "./Avatar";
+import { useSocket } from "../../context/SocketContext";
 
 const UserSearch = () => {
+  const { onlineUsers } = useSocket();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<ChatUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -112,7 +114,7 @@ const UserSearch = () => {
                 <Avatar
                   name={user.username}
                   image={user.avatar}
-                  isOnline={user.isOnline}
+                  isOnline={onlineUsers.includes(user._id)}
                   size="sm"
                 />
 

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Conversation from "../models/conversation.model.js";
 import User from "../models/user.model.js";
 import "../models/message.model.js";
+import Message from "../models/message.model.js";
 
 export const createConversation = async (
   req: Request,
@@ -78,30 +79,88 @@ export const createConversation = async (
   }
 };
 
+
 export const getConversations = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const userId = (req as Request & { userId: string }).userId;
+    const userId = (
+      req as Request & { userId: string }
+    ).userId;
 
     const conversations = await Conversation.find({
       members: userId,
     })
-      .populate("members", "username avatar bio isOnline lastSeen")
+      .populate(
+        "members",
+        "username avatar bio isOnline lastSeen"
+      )
       .populate("lastMessage")
-      .sort({ updatedAt: -1 });
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    const conversationIds = conversations.map(
+      (conversation) => conversation._id
+    );
+
+    const currentUserId = new mongoose.Types.ObjectId(
+      userId
+    );
+
+    const unreadCounts = await Message.aggregate([
+      {
+        $match: {
+          conversation: {
+            $in: conversationIds,
+          },
+          sender: {
+            $ne: currentUserId,
+          },
+          readBy: {
+            $ne: currentUserId,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: "$conversation",
+          count: {
+            $sum: 1,
+          },
+        },
+      },
+    ]);
+
+    const unreadMap = new Map<string, number>();
+
+    unreadCounts.forEach((item) => {
+      unreadMap.set(
+        item._id.toString(),
+        item.count
+      );
+    });
+
+    const result = conversations.map(
+      (conversation) => ({
+        ...conversation,
+        unreadCount:
+          unreadMap.get(
+            conversation._id.toString()
+          ) || 0,
+      })
+    );
 
     return res.status(200).json({
       success: true,
-      conversations,
+      conversations: result,
     });
   } catch (error) {
-    console.error("Get conversations error:", error);
+    console.error(error);
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error",
+      message: "Failed to fetch conversations",
     });
   }
 };
